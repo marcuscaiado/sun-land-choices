@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en" data-scene="hxh" data-lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>01 · Living Impressionist — Sun, Land & Choices</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="shared.css" />
+</head>
+<body>
+  <main class="stage">
+    <canvas id="canvas" class="art-canvas"></canvas>
+    <div class="grain-overlay"></div>
+  </main>
+
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { init, mulberry32, lerp, lerpColor, rgba } = window.Sanctuary;
+      const state = init({ versionLabel: "01 · Impressionist", lightText: true });
+
+      const canvas = document.getElementById("canvas");
+      const ctx = canvas.getContext("2d");
+      let W = 0, H = 0, dpr = 1;
+
+      const rand = mulberry32(4207);
+
+      // Pre-generate organic brushstroke geometry so the painting stays coherent & silky at 60fps
+      const skyStrokes = [];
+      for (let i = 0; i < 160; i++) {
+        skyStrokes.push({
+          nx: rand(),
+          ny: rand() * 0.56,
+          len: 0.05 + rand() * 0.14,
+          thick: 6 + rand() * 14,
+          tilt: (rand() - 0.5) * 0.12,
+          tone: rand(),
+          speed: 0.002 + rand() * 0.004,
+        });
+      }
+
+      const cloudPuffs = [];
+      for (let i = 0; i < 64; i++) {
+        const band = i % 3;
+        cloudPuffs.push({
+          nx: rand(),
+          ny: 0.09 + band * 0.08 + (rand() - 0.5) * 0.06,
+          rx: 0.04 + rand() * 0.1,
+          ry: 0.012 + rand() * 0.025,
+          speed: 0.004 + rand() * 0.007,
+          shade: rand(),
+          alpha: 0.32 + rand() * 0.42,
+        });
+      }
+
+      // Trees (left & right midground impressionist canopies)
+      const trees = [
+        { nx: 0.16, ny: 0.54, scale: 1.05 },
+        { nx: 0.30, ny: 0.52, scale: 0.62 },
+        { nx: 0.80, ny: 0.54, scale: 1.12 },
+        { nx: 0.68, ny: 0.53, scale: 0.58 },
+      ].map((t) => {
+        const leaves = [];
+        const count = Math.round(58 * t.scale);
+        for (let i = 0; i < count; i++) {
+          const angle = rand() * Math.PI * 2;
+          const dist = Math.pow(rand(), 0.65);
+          leaves.push({
+            ox: Math.cos(angle) * dist * 0.085 * t.scale,
+            oy: Math.sin(angle) * dist * 0.062 * t.scale - 0.075 * t.scale,
+            len: 10 + rand() * 16,
+            thick: 5 + rand() * 7,
+            rot: (rand() - 0.5) * 1.1,
+            tone: rand(),
+            phase: rand() * Math.PI * 2,
+          });
+        }
+        return { ...t, leaves };
+      });
+
+      // Winding path impasto slabs
+      const pathStones = [];
+      for (let i = 0; i < 48; i++) {
+        const p = i / 48; // 0 = horizon, 1 = foreground
+        const spread = 0.015 + p * p * 0.12;
+        const centerX = 0.5 + Math.sin(p * 3.4) * 0.035 * (1 - p * 0.4);
+        pathStones.push({
+          p,
+          nx: centerX + (rand() - 0.5) * spread,
+          ny: 0.53 + p * 0.47,
+          w: 0.018 + p * 0.075,
+          h: 3 + p * 12,
+          rot: (rand() - 0.5) * 0.16,
+          tone: rand(),
+        });
+      }
+
+      // Living meadow brushstrokes (grass & wheat)
+      const grasses = [];
+      for (let i = 0; i < 520; i++) {
+        const depth = Math.pow(rand(), 0.8); // 0 = far, 1 = close
+        const ny = 0.54 + depth * 0.47;
+        let nx = rand();
+        // Keep central path slightly clearer
+        const p = (ny - 0.53) / 0.47;
+        const pathCenter = 0.5 + Math.sin(p * 3.4) * 0.035;
+        const pathHalfW = 0.025 + p * p * 0.11;
+        if (Math.abs(nx - pathCenter) < pathHalfW) {
+          nx = nx < pathCenter ? pathCenter - pathHalfW - rand() * 0.06 : pathCenter + pathHalfW + rand() * 0.06;
+        }
+        grasses.push({
+          nx,
+          ny,
+          depth,
+          len: (14 + rand() * 34) * (0.45 + depth * 0.9),
+          thick: 2.2 + depth * 4.5,
+          lean: (rand() - 0.5) * 0.45,
+          tone: rand(),
+          phase: rand() * Math.PI * 2,
+        });
+      }
+      grasses.sort((a, b) => a.ny - b.ny);
+
+      // Wildflowers (poppies, daisies, golden blooms — morph into glowing Tokyo dusk petals/lights)
+      const flowers = [];
+      for (let i = 0; i < 110; i++) {
+        const depth = 0.25 + rand() * 0.75;
+        const ny = 0.62 + depth * 0.36;
+        const side = rand() < 0.5 ? -1 : 1;
+        const nx = side < 0 ? 0.03 + rand() * 0.36 : 0.61 + rand() * 0.36;
+        flowers.push({
+          nx,
+          ny,
+          depth,
+          size: 3.5 + depth * 6.5,
+          kind: Math.floor(rand() * 4), // 0 crimson, 1 gold, 2 ivory, 3 sky-violet
+          phase: rand() * Math.PI * 2,
+        });
+      }
+
+      // Drifting birds & petals/embers
+      const birds = Array.from({ length: 7 }, () => ({
+        nx: rand(),
+        ny: 0.14 + rand() * 0.24,
+        speed: 0.012 + rand() * 0.012,
+        size: 5 + rand() * 5,
+        wingPhase: rand() * Math.PI * 2,
+      }));
+
+      const petals = Array.from({ length: 34 }, () => ({
+        nx: rand(),
+        ny: rand() * 0.85,
+        vx: 0.015 + rand() * 0.022,
+        vy: 0.004 + rand() * 0.012,
+        size: 3 + rand() * 5,
+        rot: rand() * Math.PI * 2,
+        vrot: (rand() - 0.5) * 1.4,
+        kind: Math.floor(rand() * 3),
+        phase: rand() * Math.PI * 2,
+      }));
+
+      // Distant Tokyo valley lights (visible when blend > 0)
+      const valleyLights = Array.from({ length: 55 }, () => ({
+        nx: 0.06 + rand() * 0.88,
+        ny: 0.515 + rand() * 0.055,
+        size: 1.5 + rand() * 2.8,
+        phase: rand() * Math.PI * 2,
+        kind: Math.floor(rand() * 3),
+      }));
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      resize();
+      window.addEventListener("resize", resize);
+
+      function brushStroke(x, y, dx, dy, width, color) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + dx * 0.5, y + dy * 0.5 - width * 0.15, x + dx, y + dy);
+        ctx.stroke();
+      }
+
+      let last = performance.now();
+
+      function draw(now) {
+        const dt = Math.min((now - last) / 1000, 0.05);
+        last = now;
+        const t = now * 0.001;
+        state.step(dt);
+
+        const b = state.blend; // 0 = HxH daylight meadow, 1 = Tokyo twilight
+        const windGust = (state.pointer.x - 0.5) * 1.6;
+
+        // 1. Base Sky Gradient
+        const skyTop = lerpColor([108, 166, 206], [14, 19, 34], b);
+        const skyMid = lerpColor([173, 210, 224], [48, 43, 68], b);
+        const skyHor = lerpColor([239, 232, 207], [216, 126, 72], b);
+        const grad = ctx.createLinearGradient(0, 0, 0, H * 0.62);
+        grad.addColorStop(0, rgba(skyTop));
+        grad.addColorStop(0.55, rgba(skyMid));
+        grad.addColorStop(1, rgba(skyHor));
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // 2. Painterly Sky Brushstrokes
+        for (const s of skyStrokes) {
+          const sx = ((s.nx + t * s.speed) % 1.2 - 0.1) * W;
+          const sy = s.ny * H;
+          const cDay = lerpColor([124, 179, 214], [225, 228, 220], s.tone);
+          const cNight = lerpColor([24, 31, 52], [116, 68, 72], s.tone * (s.ny / 0.56));
+          const col = lerpColor(cDay, cNight, b);
+          brushStroke(sx, sy, s.len * W, s.tilt * s.len * W, s.thick, rgba(col, 0.24));
+        }
+
+        // 3. Concentric Painterly Sun / Dusk Halo (inspired by "To Autumn")
+        const sunX = W * lerp(0.56, 0.50, b);
+        const sunY = H * lerp(0.36, 0.49, b);
+        const sunCol = lerpColor([255, 246, 212], [244, 152, 82], b);
+        for (let r = 4; r >= 1; r--) {
+          const rad = (r * 34 + Math.sin(t * 0.7 + r) * 3) * (Math.min(W, H) / 720);
+          ctx.beginPath();
+          ctx.arc(sunX, sunY, rad, 0, Math.PI * 2);
+          ctx.fillStyle = rgba(sunCol, 0.08 + (5 - r) * 0.045);
+          ctx.fill();
+        }
+        // Subtle painted concentric rings
+        ctx.strokeStyle = rgba(sunCol, 0.22);
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 56 * (Math.min(W, H) / 720), 0.2, Math.PI * 1.85);
+        ctx.stroke();
+
+        // 4. Painterly Drifting Clouds
+        for (const c of cloudPuffs) {
+          const cx = ((c.nx + t * c.speed) % 1.3 - 0.15) * W;
+          const cy = c.ny * H;
+          const cDay = lerpColor([248, 244, 232], [192, 206, 214], c.shade);
+          const cNight = lerpColor([58, 52, 76], [198, 114, 76], c.shade);
+          const col = lerpColor(cDay, cNight, b);
+          brushStroke(
+            cx - c.rx * W * 0.5,
+            cy,
+            c.rx * W,
+            Math.sin(t * 0.2 + c.shade * 6) * 4,
+            c.ry * H * 1.4,
+            rgba(col, c.alpha * lerp(0.85, 0.55, b))
+          );
+        }
+
+        // 5. Distant Hills & Rolling Mountains
+        const hillLayers = [
+          { base: 0.53, amp: 0.055, freq: 2.1, phase: 0.4, day: [122, 156, 158], night: [36, 36, 56] },
+          { base: 0.56, amp: 0.042, freq: 3.1, phase: 2.2, day: [96, 138, 102], night: [26, 30, 46] },
+        ];
+        hillLayers.forEach((hl) => {
+          const col = lerpColor(hl.day, hl.night, b);
+          ctx.fillStyle = rgba(col, 0.95);
+          ctx.beginPath();
+          ctx.moveTo(0, H);
+          for (let x = 0; x <= W + 24; x += 24) {
+            const nx = x / W;
+            const y =
+              (hl.base -
+                Math.sin(nx * Math.PI * hl.freq + hl.phase) * hl.amp -
+                Math.cos(nx * Math.PI * 1.3) * hl.amp * 0.4) *
+              H;
+            ctx.lineTo(x, y);
+          }
+          ctx.lineTo(W, H);
+          ctx.closePath();
+          ctx.fill();
+        });
+
+        // 6. Distant Tokyo Valley Lights (fades in during Scene II)
+        if (b > 0.05) {
+          for (const l of valleyLights) {
+            const pulse = 0.5 + 0.5 * Math.sin(t * 1.8 + l.phase);
+            const col =
+              l.kind === 0 ? [246, 198, 134] : l.kind === 1 ? [232, 138, 66] : [255, 240, 220];
+            ctx.fillStyle = rgba(col, b * (0.28 + pulse * 0.62));
+            ctx.beginPath();
+            ctx.arc(l.nx * W, l.ny * H, l.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // 7. Meadow Base Wash
+        const meadowTop = lerpColor([154, 174, 114], [24, 28, 42], b);
+        const meadowBot = lerpColor([116, 136, 78], [12, 15, 24], b);
+        const mGrad = ctx.createLinearGradient(0, H * 0.54, 0, H);
+        mGrad.addColorStop(0, rgba(meadowTop));
+        mGrad.addColorStop(1, rgba(meadowBot));
+        ctx.fillStyle = mGrad;
+        ctx.fillRect(0, H * 0.54, W, H * 0.46);
+
+        // 8. Winding Path Impasto Brushstrokes
+        for (const st of pathStones) {
+          const sx = st.nx * W;
+          const sy = st.ny * H;
+          const cDay = lerpColor([204, 194, 168], [166, 152, 128], st.tone);
+          const cNight = lerpColor([46, 42, 54], [96, 66, 56], st.tone * (1 - st.p * 0.5));
+          const col = lerpColor(cDay, cNight, b);
+          brushStroke(sx - st.w * W * 0.5, sy, st.w * W, st.rot * 16, st.h, rgba(col, 0.82));
+        }
+
+        // 9. Impressionist Trees (swaying foliage brushstrokes)
+        for (const tree of trees) {
+          const tx = tree.nx * W;
+          const ty = tree.ny * H;
+          const sway = Math.sin(t * 0.9 + tree.nx * 5) * 4 + windGust * 6;
+
+          // Trunk
+          const trunkCol = lerpColor([88, 66, 48], [18, 20, 30], b);
+          brushStroke(tx, ty + 18 * tree.scale, sway * 0.25, -62 * tree.scale, 9 * tree.scale, rgba(trunkCol, 0.95));
+
+          // Canopy brushstrokes
+          for (const lf of tree.leaves) {
+            const lx = tx + lf.ox * W + sway * (0.6 + lf.tone * 0.5);
+            const ly = ty + lf.oy * H + Math.sin(t * 1.4 + lf.phase) * 2.2;
+            const cDay =
+              lf.tone < 0.33
+                ? [72, 114, 68]
+                : lf.tone < 0.7
+                ? [136, 164, 86]
+                : [212, 188, 104];
+            const cNight =
+              lf.tone < 0.6
+                ? [20, 26, 40]
+                : lf.tone < 0.85
+                ? [48, 42, 62]
+                : [176, 102, 62];
+            const col = lerpColor(cDay, cNight, b);
+            const dx = Math.cos(lf.rot) * lf.len;
+            const dy = Math.sin(lf.rot) * lf.len;
+            brushStroke(lx, ly, dx, dy, lf.thick, rgba(col, 0.88));
+          }
+        }
+
+        // 10. Living Grass & Wheat Brushstrokes
+        for (const g of grasses) {
+          const gx = g.nx * W;
+          const gy = g.ny * H;
+          const wave = Math.sin(t * 1.5 + g.phase + g.nx * 6) * (6 + g.depth * 10) + windGust * (10 + g.depth * 18);
+          const dx = g.lean * g.len + wave;
+          const dy = -g.len;
+          const cDay =
+            g.tone < 0.4
+              ? [96, 134, 72]
+              : g.tone < 0.78
+              ? [164, 178, 104]
+              : [218, 202, 146];
+          const cNight =
+            g.tone < 0.55
+              ? [18, 23, 36]
+              : g.tone < 0.85
+              ? [34, 38, 54]
+              : [118, 76, 58];
+          const col = lerpColor(cDay, cNight, b);
+          brushStroke(gx, gy, dx, dy, g.thick, rgba(col, 0.84));
+        }
+
+        // 11. Painterly Wildflowers
+        for (const f of flowers) {
+          const fx = f.nx * W + Math.sin(t * 1.6 + f.phase) * (4 + f.depth * 6) + windGust * 10;
+          const fy = f.ny * H;
+          const dayPalette = [
+            [198, 68, 56], // HxH crimson poppy
+            [236, 198, 86], // sunlit gold
+            [248, 244, 232], // white daisy
+            [114, 148, 206], // sky cornflower
+          ];
+          const nightPalette = [
+            [228, 126, 62], // warm amber
+            [244, 184, 114], // lantern gold
+            [184, 112, 92], // dusk rose
+            [102, 116, 168], // twilight blue
+          ];
+          const col = lerpColor(dayPalette[f.kind], nightPalette[f.kind], b);
+          ctx.fillStyle = rgba(col, 0.9);
+          ctx.beginPath();
+          ctx.ellipse(fx, fy, f.size * 1.15, f.size * 0.78, Math.sin(f.phase) * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 12. Distant Birds
+        const birdCol = lerpColor([58, 72, 64], [18, 22, 34], b);
+        ctx.strokeStyle = rgba(birdCol, lerp(0.65, 0.35, b));
+        ctx.lineWidth = 1.6;
+        for (const bd of birds) {
+          const bx = ((bd.nx + t * bd.speed) % 1.2 - 0.1) * W;
+          const by = bd.ny * H + Math.sin(t * 0.8 + bd.wingPhase) * 8;
+          const flap = Math.sin(t * 5.2 + bd.wingPhase) * bd.size * 0.55;
+          ctx.beginPath();
+          ctx.moveTo(bx - bd.size, by + flap);
+          ctx.quadraticCurveTo(bx - bd.size * 0.4, by - bd.size * 0.4, bx, by);
+          ctx.quadraticCurveTo(bx + bd.size * 0.4, by - bd.size * 0.4, bx + bd.size, by + flap);
+          ctx.stroke();
+        }
+
+        // 13. Floating Petals / Dusk Embers
+        for (const p of petals) {
+          const px = ((p.nx + t * p.vx) % 1.15 - 0.075) * W;
+          const py = ((p.ny + t * p.vy + Math.sin(t + p.phase) * 0.02) % 1.05) * H;
+          const cDay = p.kind === 0 ? [204, 72, 58] : p.kind === 1 ? [246, 236, 206] : [232, 198, 108];
+          const cNight = p.kind === 0 ? [238, 146, 72] : p.kind === 1 ? [252, 214, 152] : [206, 114, 88];
+          const col = lerpColor(cDay, cNight, b);
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(p.rot + t * p.vrot);
+          ctx.fillStyle = rgba(col, 0.78);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.size, p.size * 0.45, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        requestAnimationFrame(draw);
+      }
+
+      requestAnimationFrame(draw);
+    })();
+  </script>
+</body>
+</html>

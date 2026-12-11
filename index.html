@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sun, Land & Choices — 7 Living Editions</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(165deg, #f5f1e6 0%, #e7efe9 52%, #e6eef3 100%);
+      color: #1c2a22;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      padding: clamp(28px, 5vh, 56px) clamp(20px, 5vw, 64px);
+    }
+
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: clamp(32px, 5vh, 52px);
+      flex-wrap: wrap;
+    }
+
+    .eyebrow {
+      font-size: 0.72rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #546b5d;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #c43e37;
+    }
+
+    h1 {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-weight: 400;
+      font-size: clamp(2rem, 4.4vw, 3.2rem);
+      line-height: 1.12;
+      letter-spacing: -0.01em;
+    }
+
+    h1 em {
+      font-style: italic;
+      color: #3d644b;
+    }
+
+    .lang-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(255, 253, 248, 0.65);
+      border: 1px solid rgba(28, 42, 34, 0.1);
+      font-size: 0.72rem;
+      letter-spacing: 0.16em;
+    }
+
+    .lang-btn {
+      appearance: none;
+      background: none;
+      border: none;
+      cursor: pointer;
+      font: inherit;
+      letter-spacing: inherit;
+      color: rgba(28, 42, 34, 0.45);
+      transition: color 0.25s ease;
+    }
+
+    .lang-btn.is-active,
+    .lang-btn:hover {
+      color: #1c2a22;
+      font-weight: 500;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 215px;
+      padding: 24px;
+      border-radius: 18px;
+      text-decoration: none;
+      color: #fffdf7;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 12px 32px rgba(24, 38, 30, 0.08);
+      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 20px 44px rgba(24, 38, 30, 0.15);
+    }
+
+    .card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(12, 18, 22, 0.12) 0%, rgba(12, 18, 22, 0.52) 100%);
+      pointer-events: none;
+    }
+
+    .card > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    .card--1 {
+      background: linear-gradient(135deg, #6ea9cf 0%, #c8cfa0 52%, #557e50 100%);
+    }
+    .card--2 {
+      background: linear-gradient(135deg, #9ec9dc 0%, #e7dec8 50%, #4e7e5c 100%);
+    }
+    .card--3 {
+      background: linear-gradient(135deg, #4b8ec2 0%, #86b394 55%, #1c2638 100%);
+    }
+    .card--4 {
+      background: linear-gradient(135deg, #5a9ac2 0%, #7da88d 48%, #28243c 100%);
+    }
+    .card--5 {
+      background: linear-gradient(135deg, #2b6ba0 0%, #e09c64 58%, #152238 100%);
+    }
+    .card--6 {
+      background: linear-gradient(135deg, #273756 0%, #c97c4c 58%, #121724 100%);
+    }
+    .card--7 {
+      background: linear-gradient(135deg, #6da7cf 0%, #d8aa72 52%, #395e47 100%);
+    }
+
+    .card-num {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-style: italic;
+      font-size: 1.05rem;
+      opacity: 0.86;
+      letter-spacing: 0.06em;
+    }
+
+    .card-title {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: 1.65rem;
+      font-weight: 500;
+      margin-bottom: 6px;
+    }
+
+    .card-desc {
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: rgba(255, 253, 247, 0.86);
+    }
+
+    .badge {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: "Inter", sans-serif;
+      font-style: normal;
+      font-size: 0.62rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      background: rgba(255, 253, 247, 0.22);
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="eyebrow">
+          <span class="dot"></span>
+          <span data-i18n="eyebrow">Hunter × Hunter · Tokyo Drift</span>
+        </div>
+        <h1 data-i18n-html="heading">Sun, Land &amp; <em>Choices</em></h1>
+      </div>
+      <div class="lang-pill" role="group" aria-label="Language">
+        <button type="button" class="lang-btn is-active" data-lang-btn="en">EN</button>
+        <span>/</span>
+        <button type="button" class="lang-btn" data-lang-btn="pt">PT</button>
+      </div>
+    </header>
+
+    <main class="grid" id="grid"></main>
+  </div>
+
+  <script>
+    const EDITIONS = [
+      {
+        num: "01",
+        href: "v1-impressionist.html",
+        cls: "card--1",
+        featured: true,
+        en: {
+          title: "Living Impressionist",
+          desc: "Painterly impasto brushstrokes, swaying meadow, concentric sun halo, and Tokyo twilight blooms.",
+          badge: "Inspired by To Autumn",
+        },
+        pt: {
+          title: "Impressionismo Vivo",
+          desc: "Pinceladas orgânicas em movimento, campo ao vento, halo solar concêntrico e crepúsculo de Tóquio.",
+          badge: "Inspirado em To Autumn",
+        },
+      },
+      {
+        num: "02",
+        href: "v2-watercolor.html",
+        cls: "card--2",
+        en: {
+          title: "Watercolor & Sumi-e",
+          desc: "Wet-on-wet pigment washes on washi paper, ink mountain ridges, hanko seal, and water ripples.",
+        },
+        pt: {
+          title: "Aquarela & Sumi-e",
+          desc: "Manchas translúcidas em papel washi, montanhas em nanquim, selo hanko e ondas d'água no cursor.",
+        },
+      },
+      {
+        num: "03",
+        href: "v3-terrain3d.html",
+        cls: "card--3",
+        en: {
+          title: "3D Living Terrain",
+          desc: "Gliding perspective over undulating green hills and a midnight Tokyo valley of calm golden light.",
+        },
+        pt: {
+          title: "Terreno 3D Vivo",
+          desc: "Voo suave sobre colinas verdes ondulantes e um vale noturno de Tóquio com luzes douradas.",
+        },
+      },
+      {
+        num: "04",
+        href: "v4-kinetic-wind.html",
+        cls: "card--4",
+        en: {
+          title: "Kinetic Wind",
+          desc: "Silky Perlin flow-field ribbons parting at your touch — rolling meadow breeze to forward twilight stream.",
+        },
+        pt: {
+          title: "Vento Cinético",
+          desc: "Correntes de vento sedosas que se abrem ao cursor — da brisa no campo ao fluxo contínuo do entardecer.",
+        },
+      },
+      {
+        num: "05",
+        href: "v5-ukiyoe.html",
+        cls: "card--5",
+        en: {
+          title: "Ukiyo-e Shin-Hanga",
+          desc: "Japanese woodblock print aesthetic with bokashi sky, Mt. Fuji silhouette, and shimmering lake reflection.",
+        },
+        pt: {
+          title: "Ukiyo-e Shin-Hanga",
+          desc: "Estética de xilogravura japonesa com céu bokashi, silhueta do Monte Fuji e reflexo sereno no lago.",
+        },
+      },
+      {
+        num: "06",
+        href: "v6-helix.html",
+        cls: "card--6",
+        en: {
+          title: "Helix & Horizon",
+          desc: "A rotating double-helix of light in the sky that unwinds into a single golden horizon path.",
+        },
+        pt: {
+          title: "Espiral & Horizonte",
+          desc: "Uma dupla hélice luminosa no céu que se desdobra em um único caminho dourado rumo ao horizonte.",
+        },
+      },
+      {
+        num: "07",
+        href: "v7-atelier.html",
+        cls: "card--7",
+        en: {
+          title: "Living Atelier",
+          desc: "Interactive brushstroke canvas — move your cursor to paint fleeting sunlit strokes and Tokyo bokeh.",
+        },
+        pt: {
+          title: "Ateliê Vivo",
+          desc: "Tela interativa de pinceladas — mova o cursor para pintar traços de sol ou bokeh quente de Tóquio.",
+        },
+      },
+    ];
+
+    let lang = localStorage.getItem("sanctuary-lang") === "pt" ? "pt" : "en";
+    const grid = document.getElementById("grid");
+    const heading = document.querySelector("[data-i18n-html='heading']");
+    const langBtns = document.querySelectorAll("[data-lang-btn]");
+
+    function render() {
+      document.documentElement.lang = lang === "pt" ? "pt-BR" : "en";
+      heading.innerHTML =
+        lang === "pt"
+          ? "O Sol, a Terra &amp; <em>Escolhas</em>"
+          : "Sun, Land &amp; <em>Choices</em>";
+
+      langBtns.forEach((b) => b.classList.toggle("is-active", b.dataset.langBtn === lang));
+
+      grid.innerHTML = EDITIONS.map((ed) => {
+        const copy = ed[lang];
+        const badge = copy.badge ? `<span class="badge">${copy.badge}</span>` : "";
+        return `
+          <a class="card ${ed.cls}" href="${ed.href}">
+            <div class="card-num">${ed.num}${badge}</div>
+            <div>
+              <h2 class="card-title">${copy.title}</h2>
+              <p class="card-desc">${copy.desc}</p>
+            </div>
+          </a>
+        `;
+      }).join("");
+    }
+
+    langBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        lang = btn.dataset.langBtn;
+        localStorage.setItem("sanctuary-lang", lang);
+        render();
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>

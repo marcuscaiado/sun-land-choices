@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en" data-scene="hxh" data-lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>03 · 3D Living Terrain — Sun, Land & Choices</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="shared.css" />
+</head>
+<body>
+  <main class="stage">
+    <canvas id="canvas" class="art-canvas"></canvas>
+    <div class="grain-overlay"></div>
+  </main>
+
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { init, mulberry32, createNoise, lerp, lerpColor, rgba } = window.Sanctuary;
+      const state = init({ versionLabel: "03 · 3D Terrain", lightText: true });
+
+      const canvas = document.getElementById("canvas");
+      const ctx = canvas.getContext("2d");
+      const noise = createNoise(3031);
+      const rand = mulberry32(3031);
+
+      let W = 0, H = 0, dpr = 1;
+
+      // 3D floating dandelion seeds / dusk motes
+      const motes = Array.from({ length: 65 }, () => ({
+        x: (rand() - 0.5) * 2.2,
+        y: (rand() - 0.5) * 1.4,
+        z: 0.15 + rand() * 0.85,
+        size: 1.2 + rand() * 2.4,
+        phase: rand() * Math.PI * 2,
+      }));
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      resize();
+      window.addEventListener("resize", resize);
+
+      let last = performance.now();
+
+      function draw(now) {
+        const dt = Math.min((now - last) / 1000, 0.05);
+        last = now;
+        const t = now * 0.001;
+        state.step(dt);
+
+        const b = state.blend;
+        const camYaw = (state.pointer.x - 0.5) * 0.45;
+        const camPitch = (state.pointer.y - 0.5) * 0.06;
+        const horizonY = H * (0.48 + camPitch);
+
+        // 1. Sky
+        const skyTop = lerpColor([78, 146, 198], [10, 14, 26], b);
+        const skyMid = lerpColor([154, 204, 224], [38, 38, 62], b);
+        const skyHor = lerpColor([244, 238, 214], [218, 128, 72], b);
+        const sGrad = ctx.createLinearGradient(0, 0, 0, horizonY + H * 0.15);
+        sGrad.addColorStop(0, rgba(skyTop));
+        sGrad.addColorStop(0.58, rgba(skyMid));
+        sGrad.addColorStop(1, rgba(skyHor));
+        ctx.fillStyle = sGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // 2. Volumetric Sun / Dusk Rays
+        const sunX = W * (0.5 - camYaw * 0.35);
+        const sunY = horizonY - H * lerp(0.16, 0.03, b);
+        const glowCol = lerpColor([255, 248, 218], [238, 144, 76], b);
+        const sg = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, Math.max(W, H) * 0.45);
+        sg.addColorStop(0, rgba(glowCol, 0.52));
+        sg.addColorStop(0.35, rgba(glowCol, 0.16));
+        sg.addColorStop(1, rgba(glowCol, 0));
+        ctx.fillStyle = sg;
+        ctx.fillRect(0, 0, W, H);
+
+        // 3. 3D Gliding Terrain Slices (back-to-front painter's algorithm)
+        const slices = 38;
+        const cols = 48;
+        const travelSpeed = lerp(0.22, 0.34, b);
+        const zTravel = t * travelSpeed;
+
+        for (let i = slices; i >= 1; i--) {
+          const depth = i / slices; // 1 = far horizon, ~0 = near camera
+          const persp = 1 / (0.18 + depth * 2.2);
+          const worldZ = depth * 5.2 + zTravel;
+          const baseScreenY = horizonY + persp * H * 0.19;
+
+          // Atmospheric color blending from horizon fog to foreground richness
+          const fog = Math.pow(depth, 1.15);
+          const dayFar = [174, 206, 204];
+          const dayNear = [42, 86, 56];
+          const nightFar = [84, 58, 72];
+          const nightNear = [10, 14, 24];
+
+          const sliceDay = lerpColor(dayNear, dayFar, fog);
+          const sliceNight = lerpColor(nightNear, nightFar, fog);
+          const fillCol = lerpColor(sliceDay, sliceNight, b);
+
+          const ridgeDay = lerpColor([118, 166, 108], [230, 234, 214], fog);
+          const ridgeNight = lerpColor([232, 138, 66], [148, 84, 68], fog);
+          const strokeCol = lerpColor(ridgeDay, ridgeNight, b);
+
+          ctx.beginPath();
+          ctx.moveTo(0, H);
+
+          const pts = [];
+          for (let c = 0; c <= cols; c++) {
+            const u = c / cols;
+            const worldX = (u - 0.5) * (3.2 + depth * 5.5) + camYaw * 1.4;
+            // Gentle central valley carving (wider scenic vista in center)
+            const valley = Math.min(1, Math.abs(u - 0.5) * 2.1);
+            const hVal = noise.fbm(worldX * 0.45, worldZ * 0.42, 3);
+            const elev = (hVal - 0.42) * (0.55 + valley * 1.25) * persp * H * 0.36;
+            const x = u * W;
+            const y = baseScreenY - elev;
+            pts.push([x, y]);
+            ctx.lineTo(x, y);
+          }
+
+          ctx.lineTo(W, H);
+          ctx.closePath();
+          ctx.fillStyle = rgba(fillCol, 0.96);
+          ctx.fill();
+
+          // Soft sunlit / amber-lit contour rim along each ridge
+          ctx.strokeStyle = rgba(strokeCol, lerp(0.24, 0.32, b) * (1 - fog * 0.5));
+          ctx.lineWidth = 1 + (1 - depth) * 1.2;
+          ctx.beginPath();
+          for (let k = 0; k < pts.length; k++) {
+            if (k === 0) ctx.moveTo(pts[k][0], pts[k][1]);
+            else ctx.lineTo(pts[k][0], pts[k][1]);
+          }
+          ctx.stroke();
+
+          // In Scene II (Tokyo), draw calm warm golden light beads along the valley floor
+          if (b > 0.08 && depth > 0.25 && depth < 0.78 && i % 2 === 0) {
+            const midIdx = Math.floor(cols * 0.5);
+            for (let k = midIdx - 4; k <= midIdx + 4; k += 2) {
+              const p = pts[k];
+              if (!p) continue;
+              const pulse = 0.5 + 0.5 * Math.sin(t * 2.2 + i + k);
+              ctx.fillStyle = rgba([246, 182, 108], b * (1 - fog) * 0.45 * pulse);
+              ctx.beginPath();
+              ctx.arc(p[0], p[1] + 2, 1.4 + (1 - depth) * 1.6, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        // 4. 3D Floating Seeds / Twilight Motes drifting toward camera
+        for (const m of motes) {
+          m.z -= dt * 0.14;
+          if (m.z <= 0.08) {
+            m.z = 1.0;
+            m.x = (rand() - 0.5) * 2.2;
+            m.y = (rand() - 0.5) * 1.2;
+          }
+          const px = W * 0.5 + ((m.x - camYaw * 0.6) / m.z) * W * 0.35;
+          const py = horizonY + ((m.y + Math.sin(t + m.phase) * 0.05) / m.z) * H * 0.3;
+          const rad = (m.size / m.z) * 0.55;
+          const alpha = Math.min(1, (1 - m.z) * 1.4) * 0.58;
+          const col = lerpColor([255, 250, 230], [248, 188, 122], b);
+          ctx.fillStyle = rgba(col, alpha);
+          ctx.beginPath();
+          ctx.arc(px, py, Math.min(rad, 5), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        requestAnimationFrame(draw);
+      }
+
+      requestAnimationFrame(draw);
+    })();
+  </script>
+</body>
+</html>

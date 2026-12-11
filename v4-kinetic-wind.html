@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en" data-scene="hxh" data-lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>04 · Kinetic Wind — Sun, Land & Choices</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="shared.css" />
+</head>
+<body>
+  <main class="stage">
+    <canvas id="canvas" class="art-canvas"></canvas>
+    <div class="grain-overlay"></div>
+  </main>
+
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { init, mulberry32, createNoise, lerp, lerpColor, rgba } = window.Sanctuary;
+      const state = init({ versionLabel: "04 · Kinetic Wind", lightText: true });
+
+      const canvas = document.getElementById("canvas");
+      const ctx = canvas.getContext("2d");
+      const noise = createNoise(6064);
+      const rand = mulberry32(6064);
+
+      let W = 0, H = 0, dpr = 1;
+
+      const COUNT = 380;
+      const ribbons = Array.from({ length: COUNT }, () => ({
+        x: rand(),
+        y: rand(),
+        vx: 0,
+        vy: 0,
+        speed: 0.6 + rand() * 1.1,
+        width: 1 + rand() * 2.4,
+        tone: rand(),
+        life: rand(),
+      }));
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // Initial fill
+        const b = state.blend;
+        ctx.fillStyle = rgba(lerpColor([118, 168, 166], [14, 18, 30], b));
+        ctx.fillRect(0, 0, W, H);
+      }
+      resize();
+      window.addEventListener("resize", resize);
+
+      let last = performance.now();
+
+      function draw(now) {
+        const dt = Math.min((now - last) / 1000, 0.05);
+        last = now;
+        const t = now * 0.001;
+        state.step(dt);
+
+        const b = state.blend;
+
+        // Soft trailing veil so silk strokes leave painterly wind trails
+        const bgTop = lerpColor([92, 152, 192], [11, 15, 26], b);
+        const bgMid = lerpColor([142, 186, 164], [32, 32, 52], b);
+        const bgBot = lerpColor([62, 108, 74], [24, 22, 34], b);
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, rgba(bgTop, 0.085));
+        g.addColorStop(0.55, rgba(bgMid, 0.085));
+        g.addColorStop(1, rgba(bgBot, 0.1));
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle horizon warmth
+        const glowX = W * lerp(0.7, 0.5, b);
+        const glowY = H * lerp(0.28, 0.62, b);
+        const glowCol = lerpColor([255, 245, 208], [229, 138, 62], b);
+        const rad = Math.max(W, H) * 0.42;
+        const rg = ctx.createRadialGradient(glowX, glowY, 10, glowX, glowY, rad);
+        rg.addColorStop(0, rgba(glowCol, 0.06));
+        rg.addColorStop(1, rgba(glowCol, 0));
+        ctx.fillStyle = rg;
+        ctx.fillRect(0, 0, W, H);
+
+        const mx = state.pointer.x * W;
+        const my = state.pointer.y * H;
+
+        ctx.lineCap = "round";
+
+        for (const r of ribbons) {
+          const px = r.x * W;
+          const py = r.y * H;
+
+          // Flow field: rolling meadow breeze in HxH; decisive forward stream in Tokyo
+          const n = noise.fbm(r.x * 2.6 + t * 0.08, r.y * 2.6, 2);
+          const angleDay = (n - 0.5) * Math.PI * 1.4 - 0.12;
+          const angleTokyo = (n - 0.5) * 0.55; // focused forward motion
+          const angle = lerp(angleDay, angleTokyo, b);
+
+          let vx = Math.cos(angle) * r.speed * lerp(1.3, 2.2, b);
+          let vy = Math.sin(angle) * r.speed * lerp(1.1, 0.85, b);
+
+          // Gentle pointer wind-parting
+          const dx = px - mx;
+          const dy = py - my;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 170 && dist > 1) {
+            const push = (1 - dist / 170) * 2.4;
+            vx += (dx / dist) * push;
+            vy += (dy / dist) * push;
+          }
+
+          const nx = px + vx * 2.2;
+          const ny = py + vy * 2.2;
+
+          // Color based on vertical zone (sky vs hills) + scene blend
+          const inHills = r.y > 0.52;
+          const cDay = inHills
+            ? lerpColor([88, 148, 92], [224, 212, 142], r.tone)
+            : lerpColor([184, 224, 240], [255, 250, 232], r.tone);
+          const cNight =
+            r.tone > 0.82
+              ? [238, 146, 72] // warm Tokyo amber ribbon
+              : inHills
+              ? lerpColor([36, 44, 68], [138, 86, 76], r.tone)
+              : lerpColor([46, 58, 92], [116, 86, 108], r.tone);
+
+          const col = lerpColor(cDay, cNight, b);
+          const alpha = Math.sin(r.life * Math.PI) * lerp(0.55, 0.68, b);
+
+          ctx.strokeStyle = rgba(col, alpha);
+          ctx.lineWidth = r.width;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(nx, ny);
+          ctx.stroke();
+
+          r.x = nx / W;
+          r.y = ny / H;
+          r.life += dt * 0.16;
+
+          if (r.life >= 1 || r.x > 1.04 || r.x < -0.04 || r.y > 1.04 || r.y < -0.04) {
+            r.x = rand() < 0.65 ? -0.02 : rand();
+            r.y = rand();
+            r.life = 0.02;
+          }
+        }
+
+        requestAnimationFrame(draw);
+      }
+
+      requestAnimationFrame(draw);
+    })();
+  </script>
+</body>
+</html>

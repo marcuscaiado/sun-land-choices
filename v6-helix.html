@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en" data-scene="hxh" data-lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>06 · Helix & Horizon — Sun, Land & Choices</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="shared.css" />
+</head>
+<body>
+  <main class="stage">
+    <canvas id="canvas" class="art-canvas"></canvas>
+    <div class="grain-overlay"></div>
+  </main>
+
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { init, mulberry32, lerp, lerpColor, rgba } = window.Sanctuary;
+      const state = init({ versionLabel: "06 · Helix & Horizon", lightText: true });
+
+      const canvas = document.getElementById("canvas");
+      const ctx = canvas.getContext("2d");
+      const rand = mulberry32(9906);
+
+      let W = 0, H = 0, dpr = 1;
+
+      // 140 luminous nodes that form a 3D double helix in Scene I ("in the helix of time")
+      // and smoothly unwind into a decisive golden horizon path in Scene II ("don't look back")
+      const NODES = 140;
+      const nodes = Array.from({ length: NODES }, (_, i) => ({
+        u: i / (NODES - 1),
+        strand: i % 2, // 0 or 1
+        jitter: (rand() - 0.5) * 0.04,
+        size: 1.6 + rand() * 2.2,
+      }));
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      resize();
+      window.addEventListener("resize", resize);
+
+      let last = performance.now();
+
+      function draw(now) {
+        const dt = Math.min((now - last) / 1000, 0.05);
+        last = now;
+        const t = now * 0.001;
+        state.step(dt);
+
+        const b = state.blend;
+        const px = (state.pointer.x - 0.5) * 32;
+        const py = (state.pointer.y - 0.5) * 18;
+        const horizonY = H * 0.68;
+
+        // 1. Atmospheric Sky
+        const skyTop = lerpColor([72, 134, 184], [9, 13, 24], b);
+        const skyMid = lerpColor([144, 194, 212], [28, 30, 52], b);
+        const skyHor = lerpColor([236, 232, 210], [212, 122, 68], b);
+        const grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, rgba(skyTop));
+        grad.addColorStop(0.52, rgba(skyMid));
+        grad.addColorStop(0.76, rgba(skyHor));
+        grad.addColorStop(1, rgba(lerpColor([52, 92, 64], [10, 12, 20], b)));
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // 2. Soft Horizon Light Source
+        const glowX = W * 0.5 - px * 0.35;
+        const glowY = horizonY - H * lerp(0.18, 0.04, b);
+        const glowCol = lerpColor([255, 248, 222], [238, 146, 76], b);
+        const rg = ctx.createRadialGradient(glowX, glowY, 8, glowX, glowY, Math.max(W, H) * 0.45);
+        rg.addColorStop(0, rgba(glowCol, 0.48));
+        rg.addColorStop(0.45, rgba(glowCol, 0.14));
+        rg.addColorStop(1, rgba(glowCol, 0));
+        ctx.fillStyle = rg;
+        ctx.fillRect(0, 0, W, H);
+
+        // 3. Soft Distant Mountain Silhouette
+        const mCol1 = lerpColor([98, 142, 126], [24, 28, 44], b);
+        const mCol2 = lerpColor([58, 102, 74], [12, 16, 26], b);
+
+        ctx.fillStyle = rgba(mCol1, 0.85);
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        for (let x = 0; x <= W + 24; x += 24) {
+          const nx = x / W;
+          const y = horizonY - Math.sin(nx * Math.PI * 2.4 + 0.5) * H * 0.075 - Math.cos(nx * Math.PI * 4.2) * H * 0.025;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = rgba(mCol2, 0.95);
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        for (let x = 0; x <= W + 24; x += 24) {
+          const nx = x / W;
+          const y = horizonY + H * 0.05 - Math.sin(nx * Math.PI * 1.9 + 2.1) * H * 0.055;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        ctx.fill();
+
+        // 4. Morphing Geometry: Double Helix of Time (Scene I) <-> Golden Horizon Path (Scene II)
+        const points = [];
+        const helixRadius = Math.min(W, H) * 0.12;
+        const turns = 3.2;
+
+        for (const n of nodes) {
+          // Scene I position: serene horizontal/diagonal double helix drifting in the sky
+          const angle = n.u * Math.PI * 2 * turns + t * 0.55 + n.strand * Math.PI;
+          const hx = W * (0.08 + n.u * 0.84) - px * 0.5;
+          const hy =
+            H * 0.44 +
+            Math.sin(angle) * helixRadius * 0.72 +
+            Math.sin(n.u * Math.PI * 2 + t * 0.3) * 18 -
+            py * 0.5;
+          const hz = Math.cos(angle); // -1..1 depth
+
+          // Scene II position: perspective golden horizon path moving forward relentlessly
+          const flowU = (n.u + t * 0.14) % 1; // moves from horizon toward viewer
+          const persp = Math.pow(flowU, 2.2);
+          const side = n.strand === 0 ? -1 : 1;
+          const spread = 14 + persp * W * 0.38;
+          const tx = W * 0.5 + side * spread + n.jitter * W * persp - px * (0.2 + persp * 0.8);
+          const ty = horizonY + 4 + persp * (H - horizonY);
+          const tz = persp;
+
+          const x = lerp(hx, tx, b);
+          const y = lerp(hy, ty, b);
+          const depth = lerp((hz + 1) * 0.5, tz, b);
+
+          points.push({ x, y, depth, strand: n.strand, size: n.size, u: n.u });
+        }
+
+        // Connect subtle helix rungs in Scene I
+        if (b < 0.85) {
+          ctx.strokeStyle = rgba([255, 248, 224], (1 - b) * 0.16);
+          ctx.lineWidth = 1;
+          for (let i = 0; i < points.length - 1; i += 4) {
+            const p1 = points[i];
+            const p2 = points[i + 1];
+            if (p1 && p2) {
+              ctx.beginPath();
+              ctx.moveTo(p1.x, p1.y);
+              ctx.lineTo(p2.x, p2.y);
+              ctx.stroke();
+            }
+          }
+        }
+
+        // Draw smooth strand ribbons
+        for (let s = 0; s < 2; s++) {
+          const strandPts = points.filter((p) => p.strand === s);
+          const ribbonCol = lerpColor([255, 250, 232], [238, 152, 82], b);
+          ctx.strokeStyle = rgba(ribbonCol, lerp(0.24, 0.32, b));
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          let started = false;
+          for (let i = 0; i < strandPts.length; i++) {
+            const p = strandPts[i];
+            // Avoid wrap-around line in Tokyo forward flow
+            if (b > 0.5 && i > 0 && Math.abs(p.y - strandPts[i - 1].y) > H * 0.25) {
+              started = false;
+            }
+            if (!started) {
+              ctx.moveTo(p.x, p.y);
+              started = true;
+            } else {
+              ctx.lineTo(p.x, p.y);
+            }
+          }
+          ctx.stroke();
+        }
+
+        // Draw luminous nodes
+        for (const p of points) {
+          const col =
+            p.strand === 0
+              ? lerpColor([255, 248, 220], [244, 174, 104], b)
+              : lerpColor([222, 242, 236], [232, 126, 68], b);
+          const alpha = 0.25 + p.depth * 0.65;
+          const r = p.size * (0.65 + p.depth * 0.85);
+          ctx.fillStyle = rgba(col, alpha);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        requestAnimationFrame(draw);
+      }
+
+      requestAnimationFrame(draw);
+    })();
+  </script>
+</body>
+</html>

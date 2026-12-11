@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en" data-scene="hxh" data-lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>07 · Living Atelier — Sun, Land & Choices</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="shared.css" />
+</head>
+<body>
+  <main class="stage">
+    <canvas id="canvas" class="art-canvas"></canvas>
+    <div class="grain-overlay"></div>
+  </main>
+
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { init, mulberry32, createNoise, lerp, lerpColor, rgba } = window.Sanctuary;
+      const state = init({ versionLabel: "07 · Living Atelier", lightText: true });
+
+      const canvas = document.getElementById("canvas");
+      const ctx = canvas.getContext("2d");
+      const noise = createNoise(7707);
+      const rand = mulberry32(7707);
+
+      let W = 0, H = 0, dpr = 1;
+
+      // Living interactive brushstrokes painted by pointer or gentle ambient breeze
+      const strokes = [];
+      const MAX_STROKES = 220;
+      let prevPointer = null;
+
+      // Static painterly hill dabs
+      const hillDabs = Array.from({ length: 240 }, () => {
+        const depth = rand();
+        return {
+          nx: rand(),
+          ny: 0.58 + depth * 0.44,
+          depth,
+          len: 26 + rand() * 54,
+          thick: 10 + rand() * 18,
+          tilt: (rand() - 0.5) * 0.25,
+          tone: rand(),
+          phase: rand() * Math.PI * 2,
+        };
+      });
+      hillDabs.sort((a, b) => a.ny - b.ny);
+
+      function spawnStroke(x, y, vx, vy, isUser = false) {
+        const b = state.blend;
+        const inSky = y < H * 0.58;
+        let col;
+        if (b < 0.5) {
+          const skyPal = [
+            [255, 250, 232],
+            [184, 224, 240],
+            [244, 226, 174],
+          ];
+          const landPal = [
+            [126, 172, 102],
+            [226, 206, 118],
+            [204, 76, 64], // HxH crimson accent
+          ];
+          const pal = inSky ? skyPal : landPal;
+          col = pal[Math.floor(rand() * pal.length)];
+        } else {
+          const pal = [
+            [244, 168, 92], // Tokyo amber
+            [228, 116, 74], // dusk coral
+            [255, 236, 206], // lantern ivory
+            [118, 104, 158], // twilight lavender
+          ];
+          col = pal[Math.floor(rand() * pal.length)];
+        }
+
+        const speed = Math.hypot(vx, vy);
+        const angle = speed > 0.5 ? Math.atan2(vy, vx) : (rand() - 0.5) * 0.5;
+        strokes.push({
+          x,
+          y,
+          vx: vx * 0.08 + (rand() - 0.5) * 14 + 8,
+          vy: vy * 0.08 + (rand() - 0.5) * 10 - 6,
+          len: isUser ? 22 + Math.min(speed * 1.4, 58) : 18 + rand() * 34,
+          thick: isUser ? 6 + rand() * 10 : 5 + rand() * 8,
+          angle,
+          col,
+          life: 1,
+          decay: isUser ? 0.18 + rand() * 0.12 : 0.14 + rand() * 0.1,
+          bokeh: b > 0.5 && rand() < 0.45,
+        });
+        if (strokes.length > MAX_STROKES) strokes.shift();
+      }
+
+      window.addEventListener(
+        "pointermove",
+        (e) => {
+          const x = e.clientX;
+          const y = e.clientY;
+          if (prevPointer) {
+            const dx = x - prevPointer.x;
+            const dy = y - prevPointer.y;
+            if (Math.hypot(dx, dy) > 8) {
+              spawnStroke(x, y, dx, dy, true);
+              prevPointer = { x, y };
+            }
+          } else {
+            prevPointer = { x, y };
+          }
+        },
+        { passive: true }
+      );
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      resize();
+      window.addEventListener("resize", resize);
+
+      let last = performance.now();
+      let autoSpawn = 0;
+
+      function draw(now) {
+        const dt = Math.min((now - last) / 1000, 0.05);
+        last = now;
+        const t = now * 0.001;
+        state.step(dt);
+
+        const b = state.blend;
+
+        // 1. Luminous Painted Sky
+        const skyTop = lerpColor([92, 156, 202], [12, 16, 30], b);
+        const skyMid = lerpColor([168, 210, 224], [46, 38, 64], b);
+        const skyHor = lerpColor([246, 238, 212], [224, 132, 74], b);
+        const g = ctx.createLinearGradient(0, 0, 0, H * 0.65);
+        g.addColorStop(0, rgba(skyTop));
+        g.addColorStop(0.55, rgba(skyMid));
+        g.addColorStop(1, rgba(skyHor));
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+
+        // 2. Soft Sun / Twilight Glow
+        const sx = W * lerp(0.5, 0.5, b);
+        const sy = H * lerp(0.38, 0.54, b);
+        const sCol = lerpColor([255, 248, 220], [242, 152, 82], b);
+        const sg = ctx.createRadialGradient(sx, sy, 10, sx, sy, Math.max(W, H) * 0.42);
+        sg.addColorStop(0, rgba(sCol, 0.46));
+        sg.addColorStop(0.5, rgba(sCol, 0.14));
+        sg.addColorStop(1, rgba(sCol, 0));
+        ctx.fillStyle = sg;
+        ctx.fillRect(0, 0, W, H);
+
+        // 3. Soft Painted Hills Base
+        const layers = [
+          { y: 0.60, amp: 0.06, s: 1.4, day: [112, 156, 138], night: [30, 32, 50] },
+          { y: 0.69, amp: 0.05, s: 5.2, day: [78, 126, 86], night: [20, 24, 38] },
+          { y: 0.80, amp: 0.04, s: 9.8, day: [48, 92, 60], night: [12, 15, 25] },
+        ];
+        for (const l of layers) {
+          ctx.fillStyle = rgba(lerpColor(l.day, l.night, b), 0.96);
+          ctx.beginPath();
+          ctx.moveTo(0, H);
+          for (let x = 0; x <= W + 24; x += 24) {
+            const n = noise.fbm((x / W) * 2.4 + l.s, t * 0.015 + l.s, 3);
+            ctx.lineTo(x, (l.y - (n - 0.5) * l.amp * 2) * H);
+          }
+          ctx.lineTo(W, H);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 4. Breathing Impasto Hill Brushstrokes
+        ctx.lineCap = "round";
+        for (const d of hillDabs) {
+          const dx = d.nx * W + Math.sin(t * 0.6 + d.phase) * 5;
+          const dy = d.ny * H;
+          const cDay = lerpColor([72, 118, 76], [198, 198, 126], d.tone);
+          const cNight = lerpColor([18, 22, 36], [108, 68, 58], d.tone * (1 - d.depth * 0.6));
+          const col = lerpColor(cDay, cNight, b);
+          ctx.strokeStyle = rgba(col, 0.34);
+          ctx.lineWidth = d.thick;
+          ctx.beginPath();
+          ctx.moveTo(dx - d.len * 0.5, dy);
+          ctx.lineTo(dx + d.len * 0.5, dy + d.tilt * d.len);
+          ctx.stroke();
+        }
+
+        // 5. Autonomous Ambient Strokes so the canvas is always alive
+        autoSpawn += dt;
+        if (autoSpawn > 0.28) {
+          autoSpawn = 0;
+          spawnStroke(rand() * W, (0.12 + rand() * 0.72) * H, 12, -4, false);
+        }
+
+        // 6. Render Interactive & Ambient Living Brushstrokes
+        for (let i = strokes.length - 1; i >= 0; i--) {
+          const st = strokes[i];
+          st.x += st.vx * dt;
+          st.y += st.vy * dt;
+          st.life -= st.decay * dt;
+          if (st.life <= 0) {
+            strokes.splice(i, 1);
+            continue;
+          }
+
+          const alpha = Math.sin(st.life * Math.PI) * 0.62;
+          if (st.bokeh) {
+            const rad = st.thick * 1.4;
+            const bg = ctx.createRadialGradient(st.x, st.y, 0, st.x, st.y, rad);
+            bg.addColorStop(0, rgba(st.col, alpha));
+            bg.addColorStop(1, rgba(st.col, 0));
+            ctx.fillStyle = bg;
+            ctx.beginPath();
+            ctx.arc(st.x, st.y, rad, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            const dx = Math.cos(st.angle) * st.len;
+            const dy = Math.sin(st.angle) * st.len;
+            ctx.strokeStyle = rgba(st.col, alpha);
+            ctx.lineWidth = st.thick * (0.6 + st.life * 0.4);
+            ctx.beginPath();
+            ctx.moveTo(st.x - dx * 0.5, st.y - dy * 0.5);
+            ctx.quadraticCurveTo(st.x, st.y - st.thick * 0.3, st.x + dx * 0.5, st.y + dy * 0.5);
+            ctx.stroke();
+          }
+        }
+
+        requestAnimationFrame(draw);
+      }
+
+      requestAnimationFrame(draw);
+    })();
+  </script>
+</body>
+</html>

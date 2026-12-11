@@ -1,0 +1,346 @@
+/* ==========================================================================
+   Shared Minimalist Chrome & Typography across all 7 Artistic Versions
+   ========================================================================== */
+
+:root {
+  --t-scene: 1.4s cubic-bezier(0.22, 1, 0.36, 1);
+  --t-ui: 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+
+  --ink: #1a261f;
+  --ink-soft: rgba(26, 38, 31, 0.68);
+  --accent: #c43e37;
+  --chrome-bg: rgba(20, 30, 24, 0.24);
+  --chrome-border: rgba(255, 252, 245, 0.22);
+  --chrome-text: rgba(255, 252, 245, 0.72);
+  --chrome-active: #fffcf5;
+}
+
+html[data-scene="tokyo"] {
+  --ink: #f5f0e6;
+  --ink-soft: rgba(245, 240, 230, 0.72);
+  --accent: #e58a3e;
+  --chrome-bg: rgba(10, 13, 22, 0.42);
+  --chrome-border: rgba(245, 240, 230, 0.16);
+  --chrome-text: rgba(245, 240, 230, 0.62);
+  --chrome-active: #fff8ee;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  background: #10141c;
+}
+
+.stage {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+canvas.art-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;
+}
+
+/* Subtle organic grain */
+.grain-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Top Bar: Gallery/Version link on left, Language toggle on right */
+.hud-top {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(18px, 3vh, 32px) clamp(20px, 3.4vw, 40px) 0;
+  pointer-events: none;
+}
+
+.hud-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--chrome-bg);
+  border: 1px solid var(--chrome-border);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: background var(--t-scene), border-color var(--t-scene), opacity var(--t-ui);
+}
+
+.hud-link,
+.hud-btn {
+  appearance: none;
+  background: none;
+  border: none;
+  text-decoration: none;
+  font-family: "Inter", sans-serif;
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--chrome-text);
+  cursor: pointer;
+  transition: color var(--t-ui), opacity var(--t-ui);
+}
+
+.hud-link:hover,
+.hud-btn:hover,
+.hud-link:focus-visible,
+.hud-btn:focus-visible {
+  color: var(--chrome-active);
+  outline: none;
+}
+
+.hud-btn.is-active {
+  color: var(--chrome-active);
+  font-weight: 500;
+}
+
+.hud-sep {
+  color: var(--chrome-text);
+  opacity: 0.35;
+  font-size: 0.7rem;
+  user-select: none;
+}
+
+.hud-version-tag {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-style: italic;
+  font-size: 0.88rem;
+  letter-spacing: 0.04em;
+  color: var(--chrome-active);
+  opacity: 0.9;
+}
+
+/* Quote Centerpiece */
+.quote-layer {
+  position: relative;
+  z-index: 8;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 clamp(24px, 6vw, 72px) clamp(4vh, 8vh, 10vh);
+  pointer-events: none;
+}
+
+.quote-card {
+  max-width: 720px;
+  width: 100%;
+  text-align: center;
+  pointer-events: auto;
+  transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.quote-card.is-fading {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.quote-text {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  color: var(--ink);
+  transition: color var(--t-scene), text-shadow var(--t-scene);
+}
+
+html[data-scene="hxh"] .quote-text {
+  font-size: clamp(1.24rem, 2.3vw, 1.78rem);
+  line-height: 1.76;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+html[data-scene="tokyo"] .quote-text {
+  font-size: clamp(1.85rem, 3.9vw, 3.05rem);
+  line-height: 1.4;
+  font-weight: 400;
+  font-style: italic;
+  letter-spacing: 0.015em;
+}
+
+/* Soft luminous readability halo without any box/card */
+.quote-layer--light-text .quote-text {
+  color: #fffdf7;
+  text-shadow:
+    0 2px 28px rgba(16, 26, 20, 0.58),
+    0 1px 10px rgba(16, 26, 20, 0.42),
+    0 0 2px rgba(16, 26, 20, 0.34);
+}
+
+.quote-layer--light-text .quote-meta {
+  color: rgba(255, 253, 247, 0.92);
+  text-shadow:
+    0 1px 16px rgba(16, 26, 20, 0.55),
+    0 1px 4px rgba(16, 26, 20, 0.38);
+}
+
+.quote-layer--ink-text .quote-text {
+  text-shadow: 0 1px 18px rgba(255, 252, 244, 0.65);
+}
+
+html[data-scene="tokyo"] .quote-layer--ink-text .quote-text {
+  text-shadow: 0 2px 26px rgba(8, 10, 18, 0.6);
+}
+
+.quote-line {
+  display: block;
+  opacity: 0;
+  transform: translateY(9px);
+  animation: verseIn 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: var(--d, 0ms);
+}
+
+.quote-line--stanza {
+  margin-top: 0.55em;
+}
+
+.quote-meta {
+  margin-top: clamp(20px, 3.4vh, 34px);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: "Inter", sans-serif;
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  opacity: 0;
+  transform: translateY(6px);
+  animation: verseIn 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: var(--md, 340ms);
+  transition: color var(--t-scene);
+}
+
+.meta-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  transition: background var(--t-scene);
+  flex-shrink: 0;
+}
+
+/* Bottom Scene Switcher */
+.hud-bottom {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  padding-bottom: clamp(20px, 3.4vh, 34px);
+  pointer-events: none;
+}
+
+.scene-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  padding: 9px 20px;
+  border-radius: 999px;
+  background: var(--chrome-bg);
+  border: 1px solid var(--chrome-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: background var(--t-scene), border-color var(--t-scene);
+}
+
+.scene-btn {
+  appearance: none;
+  background: none;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-family: "Inter", sans-serif;
+  font-size: 0.7rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--chrome-text);
+  transition: color var(--t-ui);
+}
+
+.scene-btn:hover,
+.scene-btn:focus-visible {
+  color: var(--chrome-active);
+  outline: none;
+}
+
+.scene-btn.is-active {
+  color: var(--chrome-active);
+}
+
+.scene-num {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-style: italic;
+  font-size: 0.96rem;
+  letter-spacing: 0.04em;
+  opacity: 0.72;
+}
+
+.scene-btn.is-active .scene-num {
+  color: var(--accent);
+  opacity: 1;
+  transition: color var(--t-scene);
+}
+
+.scene-div {
+  width: 1px;
+  height: 12px;
+  background: var(--chrome-border);
+}
+
+@keyframes verseIn {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 640px) {
+  html[data-scene="hxh"] .quote-text {
+    font-size: clamp(1.06rem, 4.3vw, 1.32rem);
+    line-height: 1.66;
+  }
+  html[data-scene="tokyo"] .quote-text {
+    font-size: clamp(1.55rem, 6.6vw, 2.15rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quote-line,
+  .quote-meta {
+    animation-duration: 0.01ms;
+    animation-delay: 0ms;
+  }
+}

@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en" data-scene="hxh" data-lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>02 · Watercolor & Sumi-e — Sun, Land & Choices</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="shared.css" />
+</head>
+<body>
+  <main class="stage">
+    <canvas id="canvas" class="art-canvas"></canvas>
+    <div class="grain-overlay"></div>
+  </main>
+
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { init, mulberry32, createNoise, lerp, lerpColor, rgba } = window.Sanctuary;
+      const state = init({ versionLabel: "02 · Watercolor", lightText: false });
+
+      const canvas = document.getElementById("canvas");
+      const ctx = canvas.getContext("2d");
+      const noise = createNoise(8812);
+      const rand = mulberry32(8812);
+
+      let W = 0, H = 0, dpr = 1;
+
+      // Translucent watercolor blooms in the sky
+      const washes = Array.from({ length: 14 }, (_, i) => ({
+        nx: rand(),
+        ny: 0.08 + rand() * 0.5,
+        r: 0.16 + rand() * 0.24,
+        speed: (rand() - 0.5) * 0.008,
+        phase: rand() * Math.PI * 2,
+        tone: i % 3,
+      }));
+
+      // Interactive evaporating water ripples on pointer move
+      const ripples = [];
+      let lastRipple = 0;
+
+      // Subtle vertical mist/rain streaks for Scene II
+      const mistStreaks = Array.from({ length: 75 }, () => ({
+        nx: rand(),
+        ny: rand(),
+        len: 28 + rand() * 54,
+        speed: 0.16 + rand() * 0.22,
+        alpha: 0.04 + rand() * 0.08,
+      }));
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      resize();
+      window.addEventListener("resize", resize);
+
+      window.addEventListener(
+        "pointermove",
+        (e) => {
+          const now = performance.now();
+          if (now - lastRipple > 90) {
+            lastRipple = now;
+            ripples.push({ x: e.clientX, y: e.clientY, r: 6, life: 1 });
+            if (ripples.length > 18) ripples.shift();
+          }
+        },
+        { passive: true }
+      );
+
+      function drawInkRidge(baseY, amp, seedOffset, topCol, botCol, alpha, t, parallax) {
+        const grad = ctx.createLinearGradient(0, baseY - amp, 0, baseY + H * 0.28);
+        grad.addColorStop(0, rgba(topCol, alpha));
+        grad.addColorStop(0.55, rgba(botCol, alpha * 0.65));
+        grad.addColorStop(1, rgba(botCol, 0));
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        const step = 16;
+        for (let x = 0; x <= W + step; x += step) {
+          const nx = x / W;
+          const n = noise.fbm(nx * 2.8 + seedOffset + parallax, t * 0.02 + seedOffset, 4);
+          const y = baseY - (n - 0.5) * amp * 2;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        ctx.fill();
+
+        // Delicate sumi-e crest brushstroke along the ridge top
+        ctx.strokeStyle = rgba(topCol, alpha * 0.45);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let x = 0; x <= W + step; x += step) {
+          const nx = x / W;
+          const n = noise.fbm(nx * 2.8 + seedOffset + parallax, t * 0.02 + seedOffset, 4);
+          const y = baseY - (n - 0.5) * amp * 2;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      let last = performance.now();
+
+      function draw(now) {
+        const dt = Math.min((now - last) / 1000, 0.05);
+        last = now;
+        const t = now * 0.001;
+        state.step(dt);
+
+        const b = state.blend;
+        const px = (state.pointer.x - 0.5) * 0.08;
+
+        // 1. Washi Paper Base (warm cream daylight -> deep indigo rice-paper night)
+        const paper = lerpColor([244, 239, 228], [14, 19, 30], b);
+        ctx.fillStyle = rgba(paper);
+        ctx.fillRect(0, 0, W, H);
+
+        // 2. Wet-on-wet Watercolor Sky Washes
+        for (const w of washes) {
+          const cx = ((w.nx + Math.sin(t * 0.15 + w.phase) * 0.04 + 1) % 1) * W;
+          const cy = w.ny * H;
+          const rad = w.r * Math.max(W, H);
+          const dayCols = [
+            [132, 188, 220],
+            [176, 212, 192],
+            [246, 224, 174],
+          ];
+          const nightCols = [
+            [36, 48, 82],
+            [92, 54, 72],
+            [218, 126, 68],
+          ];
+          const col = lerpColor(dayCols[w.tone], nightCols[w.tone], b);
+          const g = ctx.createRadialGradient(cx, cy, rad * 0.05, cx, cy, rad);
+          g.addColorStop(0, rgba(col, lerp(0.22, 0.24, b)));
+          g.addColorStop(0.65, rgba(col, lerp(0.08, 0.09, b)));
+          g.addColorStop(1, rgba(col, 0));
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 3. Soft Painted Sun / Twilight Disc
+        const discX = W * lerp(0.76, 0.5, b);
+        const discY = H * lerp(0.24, 0.64, b);
+        const discR = Math.min(W, H) * lerp(0.09, 0.14, b);
+        const discCol = lerpColor([252, 236, 186], [234, 134, 68], b);
+        const dg = ctx.createRadialGradient(discX, discY, discR * 0.1, discX, discY, discR * 2.2);
+        dg.addColorStop(0, rgba(discCol, 0.52));
+        dg.addColorStop(0.45, rgba(discCol, 0.18));
+        dg.addColorStop(1, rgba(discCol, 0));
+        ctx.fillStyle = dg;
+        ctx.beginPath();
+        ctx.arc(discX, discY, discR * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 4. Layered Sumi-e / Watercolor Mountain Ridges
+        drawInkRidge(
+          H * 0.64, H * 0.14, 1.2,
+          lerpColor([118, 158, 172], [44, 50, 74], b),
+          lerpColor([196, 216, 212], [28, 32, 48], b),
+          0.62, t, px * 0.4
+        );
+        drawInkRidge(
+          H * 0.72, H * 0.12, 4.7,
+          lerpColor([74, 126, 94], [30, 36, 56], b),
+          lerpColor([154, 188, 152], [20, 24, 38], b),
+          0.76, t, px * 0.8
+        );
+        drawInkRidge(
+          H * 0.81, H * 0.09, 9.3,
+          lerpColor([52, 96, 68], [18, 22, 34], b),
+          lerpColor([116, 152, 114], [12, 16, 26], b),
+          0.86, t, px * 1.3
+        );
+        drawInkRidge(
+          H * 0.90, H * 0.06, 14.1,
+          lerpColor([34, 68, 48], [10, 13, 22], b),
+          lerpColor([58, 92, 68], [8, 10, 16], b),
+          0.92, t, px * 1.9
+        );
+
+        // 5. Delicate Twilight Mist / Rain Washes (Scene II)
+        if (b > 0.05) {
+          ctx.strokeStyle = rgba([236, 176, 126], 0.12 * b);
+          ctx.lineWidth = 1;
+          for (const m of mistStreaks) {
+            const mx = m.nx * W;
+            const my = ((m.ny + t * m.speed) % 1.1 - 0.05) * H;
+            ctx.beginPath();
+            ctx.moveTo(mx, my);
+            ctx.lineTo(mx - 4, my + m.len);
+            ctx.stroke();
+          }
+        }
+
+        // 6. Subtle Vermilion Hanko Seal (Scene I) / Amber Stamp (Scene II)
+        const sealCol = lerpColor([196, 62, 55], [229, 138, 62], b);
+        const sx = W - 46;
+        const sy = H - 46;
+        ctx.save();
+        ctx.strokeStyle = rgba(sealCol, 0.55);
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(sx - 12, sy - 12, 24, 24);
+        ctx.fillStyle = rgba(sealCol, 0.72);
+        ctx.font = '500 13px "Cormorant Garamond", serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(b < 0.5 ? "詩" : "道", sx, sy + 1);
+        ctx.restore();
+
+        // 7. Evaporating Water Ripples from Pointer
+        for (let i = ripples.length - 1; i >= 0; i--) {
+          const rp = ripples[i];
+          rp.r += dt * 42;
+          rp.life -= dt * 0.75;
+          if (rp.life <= 0) {
+            ripples.splice(i, 1);
+            continue;
+          }
+          const rCol = lerpColor([96, 148, 162], [232, 152, 86], b);
+          ctx.strokeStyle = rgba(rCol, rp.life * 0.22);
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        requestAnimationFrame(draw);
+      }
+
+      requestAnimationFrame(draw);
+    })();
+  </script>
+</body>
+</html>

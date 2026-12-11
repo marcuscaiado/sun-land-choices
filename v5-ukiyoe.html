@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en" data-scene="hxh" data-lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>05 · Ukiyo-e Shin-Hanga — Sun, Land & Choices</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="shared.css" />
+</head>
+<body>
+  <main class="stage">
+    <canvas id="canvas" class="art-canvas"></canvas>
+    <div class="grain-overlay"></div>
+  </main>
+
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { init, mulberry32, lerp, lerpColor, rgba } = window.Sanctuary;
+      const state = init({ versionLabel: "05 · Ukiyo-e", lightText: true });
+
+      const canvas = document.getElementById("canvas");
+      const ctx = canvas.getContext("2d");
+      const rand = mulberry32(5505);
+
+      let W = 0, H = 0, dpr = 1;
+
+      const ukiClouds = Array.from({ length: 9 }, (_, i) => ({
+        nx: rand(),
+        ny: 0.1 + (i % 3) * 0.11 + rand() * 0.04,
+        w: 0.16 + rand() * 0.22,
+        h: 12 + rand() * 16,
+        speed: 0.005 + rand() * 0.007,
+      }));
+
+      const shoreLights = Array.from({ length: 32 }, () => ({
+        nx: 0.08 + rand() * 0.84,
+        size: 1.5 + rand() * 2,
+        phase: rand() * Math.PI * 2,
+      }));
+
+      const rain = Array.from({ length: 60 }, () => ({
+        nx: rand(),
+        ny: rand(),
+        speed: 0.25 + rand() * 0.25,
+        len: 18 + rand() * 30,
+      }));
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      resize();
+      window.addEventListener("resize", resize);
+
+      let last = performance.now();
+
+      function draw(now) {
+        const dt = Math.min((now - last) / 1000, 0.05);
+        last = now;
+        const t = now * 0.001;
+        state.step(dt);
+
+        const b = state.blend;
+        const px = (state.pointer.x - 0.5) * 24;
+        const waterY = H * 0.72;
+
+        // 1. Bokashi Woodblock Sky Gradient
+        const topC = lerpColor([46, 112, 162], [11, 18, 36], b);
+        const midC = lerpColor([136, 192, 212], [29, 44, 74], b);
+        const lowC = lerpColor([244, 232, 202], [222, 118, 62], b);
+        const sky = ctx.createLinearGradient(0, 0, 0, waterY);
+        sky.addColorStop(0, rgba(topC));
+        sky.addColorStop(0.55, rgba(midC));
+        sky.addColorStop(1, rgba(lowC));
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, waterY);
+
+        // 2. Woodblock Sun / Moon Disc
+        const discX = W * lerp(0.76, 0.5, b) - px * 0.25;
+        const discY = H * lerp(0.24, 0.56, b);
+        const discR = Math.min(W, H) * lerp(0.068, 0.095, b);
+        const discCol = lerpColor([252, 240, 204], [244, 156, 86], b);
+        ctx.fillStyle = rgba(discCol, 0.92);
+        ctx.beginPath();
+        ctx.arc(discX, discY, discR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3. Stylized Flat Woodblock Clouds
+        const clCol = lerpColor([248, 243, 232], [52, 54, 80], b);
+        ctx.fillStyle = rgba(clCol, lerp(0.58, 0.42, b));
+        for (const c of ukiClouds) {
+          const cx = ((c.nx + t * c.speed) % 1.3 - 0.15) * W;
+          const cy = c.ny * H;
+          const w = c.w * W;
+          ctx.beginPath();
+          ctx.roundRect(cx, cy, w, c.h, c.h * 0.5);
+          ctx.roundRect(cx + w * 0.18, cy - c.h * 0.55, w * 0.56, c.h * 0.9, c.h * 0.45);
+          ctx.fill();
+        }
+
+        // 4. Distant Iconic Peak (Mt. Fuji silhouette subtly rising in background)
+        const fujiCol = lerpColor([96, 134, 154], [24, 30, 52], b);
+        const fx = W * 0.5 - px * 0.4;
+        ctx.fillStyle = rgba(fujiCol);
+        ctx.beginPath();
+        ctx.moveTo(fx - W * 0.42, waterY);
+        ctx.quadraticCurveTo(fx - W * 0.14, waterY - H * 0.08, fx - W * 0.04, waterY - H * 0.24);
+        ctx.lineTo(fx + W * 0.04, waterY - H * 0.24);
+        ctx.quadraticCurveTo(fx + W * 0.14, waterY - H * 0.08, fx + W * 0.42, waterY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Snowcap highlight on peak
+        const snowCol = lerpColor([248, 245, 238], [234, 168, 126], b);
+        ctx.fillStyle = rgba(snowCol, lerp(0.85, 0.42, b));
+        ctx.beginPath();
+        ctx.moveTo(fx - W * 0.04, waterY - H * 0.24);
+        ctx.lineTo(fx + W * 0.04, waterY - H * 0.24);
+        ctx.lineTo(fx + W * 0.085, waterY - H * 0.165);
+        ctx.lineTo(fx + W * 0.025, waterY - H * 0.185);
+        ctx.lineTo(fx - W * 0.015, waterY - H * 0.16);
+        ctx.lineTo(fx - W * 0.085, waterY - H * 0.17);
+        ctx.closePath();
+        ctx.fill();
+
+        // 5. Rolling Woodblock Hills (Left & Right Framing)
+        const hillBack = lerpColor([66, 114, 84], [18, 24, 42], b);
+        ctx.fillStyle = rgba(hillBack);
+        ctx.beginPath();
+        ctx.moveTo(0, waterY);
+        ctx.quadraticCurveTo(W * 0.18 - px * 0.7, waterY - H * 0.15, W * 0.42 - px * 0.7, waterY);
+        ctx.moveTo(W * 0.56 - px * 0.7, waterY);
+        ctx.quadraticCurveTo(W * 0.82 - px * 0.7, waterY - H * 0.13, W, waterY - H * 0.03);
+        ctx.lineTo(W, waterY);
+        ctx.closePath();
+        ctx.fill();
+
+        const hillFront = lerpColor([40, 82, 56], [11, 15, 26], b);
+        ctx.fillStyle = rgba(hillFront);
+        ctx.beginPath();
+        ctx.moveTo(0, waterY);
+        ctx.quadraticCurveTo(W * 0.12 - px, waterY - H * 0.09, W * 0.28 - px, waterY);
+        ctx.moveTo(W * 0.72 - px, waterY);
+        ctx.quadraticCurveTo(W * 0.88 - px, waterY - H * 0.08, W, waterY);
+        ctx.closePath();
+        ctx.fill();
+
+        // 6. Calm Reflecting Lake (Bottom 28%)
+        const wTop = lerpColor([118, 168, 184], [24, 30, 50], b);
+        const wBot = lerpColor([42, 86, 98], [9, 12, 22], b);
+        const water = ctx.createLinearGradient(0, waterY, 0, H);
+        water.addColorStop(0, rgba(wTop));
+        water.addColorStop(1, rgba(wBot));
+        ctx.fillStyle = water;
+        ctx.fillRect(0, waterY, W, H - waterY);
+
+        // Sun / Dusk shimmer column reflected on water
+        const reflCol = lerpColor([252, 238, 198], [238, 142, 72], b);
+        for (let i = 0; i < 24; i++) {
+          const p = i / 24;
+          const ry = waterY + 6 + p * (H - waterY - 12);
+          const rw = (discR * 1.4) * (1 - p * 0.45) + Math.sin(t * 1.8 + i) * 14;
+          const rx = discX - rw * 0.5 + Math.sin(t * 1.2 + i * 0.9) * 8;
+          ctx.fillStyle = rgba(reflCol, (1 - p * 0.7) * lerp(0.32, 0.44, b));
+          ctx.fillRect(rx, ry, rw, 2.2);
+        }
+
+        // Distant Tokyo Shore Lights & Water Reflections (Scene II)
+        if (b > 0.05) {
+          for (const sl of shoreLights) {
+            const lx = sl.nx * W - px * 0.6;
+            const pulse = 0.55 + 0.45 * Math.sin(t * 2 + sl.phase);
+            ctx.fillStyle = rgba([248, 194, 122], b * 0.75 * pulse);
+            ctx.beginPath();
+            ctx.arc(lx, waterY - 1.5, sl.size, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Vertical shimmer reflection
+            ctx.fillStyle = rgba([242, 164, 92], b * 0.24 * pulse);
+            ctx.fillRect(lx - 1, waterY + 3, 2, 16 + pulse * 18);
+          }
+        }
+
+        // Horizontal woodblock water lines
+        ctx.strokeStyle = rgba(lerpColor([236, 242, 238], [164, 128, 114], b), 0.14);
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 16; i++) {
+          const y = waterY + 10 + (i / 16) * (H - waterY - 14);
+          const offset = Math.sin(t * 0.8 + i * 1.4) * 35;
+          ctx.beginPath();
+          ctx.moveTo(W * 0.05 + offset, y);
+          ctx.lineTo(W * 0.95 + offset, y);
+          ctx.stroke();
+        }
+
+        // 7. Gentle Diagonal Evening Drizzle (Scene II)
+        if (b > 0.05) {
+          ctx.strokeStyle = rgba([242, 212, 184], 0.12 * b);
+          ctx.lineWidth = 1;
+          for (const r of rain) {
+            const rx = ((r.nx - t * 0.04 + 10) % 1) * W;
+            const ry = ((r.ny + t * r.speed) % 1) * H;
+            ctx.beginPath();
+            ctx.moveTo(rx, ry);
+            ctx.lineTo(rx - 5, ry + r.len);
+            ctx.stroke();
+          }
+        }
+
+        // 8. Subtle Woodblock Print Margin Frame
+        ctx.strokeStyle = rgba(lerpColor([245, 240, 228], [238, 196, 154], b), 0.22);
+        ctx.lineWidth = 1;
+        ctx.strokeRect(12, 12, W - 24, H - 24);
+
+        requestAnimationFrame(draw);
+      }
+
+      requestAnimationFrame(draw);
+    })();
+  </script>
+</body>
+</html>
