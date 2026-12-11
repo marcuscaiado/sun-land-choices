@@ -188,28 +188,39 @@ html[data-scene="tokyo"] .quote-text {
   letter-spacing: 0.015em;
 }
 
-/* Soft luminous readability halo without any box/card */
-.quote-layer--light-text .quote-text {
+/* Daytime: crisp deep forest ink with soft sunlit halo for effortless readability over bright clouds & sun */
+html[data-scene="hxh"] .quote-layer--light-text .quote-text,
+html[data-scene="hxh"] .quote-layer--ink-text .quote-text {
+  color: #14221a;
+  font-weight: 500;
+  text-shadow:
+    0 1px 20px rgba(255, 252, 244, 0.92),
+    0 0 8px rgba(255, 252, 244, 0.78),
+    0 0 2px rgba(255, 252, 244, 0.65);
+}
+
+html[data-scene="hxh"] .quote-layer--light-text .quote-meta,
+html[data-scene="hxh"] .quote-layer--ink-text .quote-meta {
+  color: #263a2e;
+  font-weight: 500;
+  text-shadow:
+    0 1px 14px rgba(255, 252, 244, 0.9),
+    0 0 6px rgba(255, 252, 244, 0.75);
+}
+
+/* Tokyo twilight: luminous warm ivory with soft atmospheric depth */
+html[data-scene="tokyo"] .quote-layer--light-text .quote-text,
+html[data-scene="tokyo"] .quote-layer--ink-text .quote-text {
   color: #fffdf7;
   text-shadow:
-    0 2px 28px rgba(16, 26, 20, 0.58),
-    0 1px 10px rgba(16, 26, 20, 0.42),
-    0 0 2px rgba(16, 26, 20, 0.34);
+    0 2px 28px rgba(10, 13, 22, 0.68),
+    0 1px 10px rgba(10, 13, 22, 0.5);
 }
 
-.quote-layer--light-text .quote-meta {
-  color: rgba(255, 253, 247, 0.92);
-  text-shadow:
-    0 1px 16px rgba(16, 26, 20, 0.55),
-    0 1px 4px rgba(16, 26, 20, 0.38);
-}
-
-.quote-layer--ink-text .quote-text {
-  text-shadow: 0 1px 18px rgba(255, 252, 244, 0.65);
-}
-
-html[data-scene="tokyo"] .quote-layer--ink-text .quote-text {
-  text-shadow: 0 2px 26px rgba(8, 10, 18, 0.6);
+html[data-scene="tokyo"] .quote-layer--light-text .quote-meta,
+html[data-scene="tokyo"] .quote-layer--ink-text .quote-meta {
+  color: rgba(255, 253, 247, 0.9);
+  text-shadow: 0 1px 16px rgba(10, 13, 22, 0.6);
 }
 
 .quote-line {
